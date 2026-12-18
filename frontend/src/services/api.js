@@ -1,65 +1,125 @@
-// API service layer — proxy between UI components and data source
-// For now, returns local mock data. In Phase 4, swap to real backend fetch.
+// API service layer — fetches from NexPlay backend
 
-import mockGames, { categories as mockCategories } from '../data/games';
-
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const API_BASE = 'http://localhost:5001/api';
 
 async function fetchJson(path) {
-  const baseUrl = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
-  const url = `${baseUrl}${path}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText} (${url})`);
-  return res.json();
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const response = await fetch(`${API_BASE}${cleanPath}`);
+
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 
-export async function getGames() {
+// --- Games ---
+
+export async function fetchGames() {
   try {
     const data = await fetchJson('/games');
-    return data?.games ? data : mockGames;
-  } catch {
-    // Fallback to mock while backend is unavailable
-    return new Promise((resolve) => {
-      setTimeout(() => resolve(mockGames), 300);
-    });
+
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.games)) return data.games;
+
+    return [];
+  } catch (error) {
+    console.warn('Using empty games array due to fetch error:', error.message);
+    return [];
   }
+}
+
+export async function fetchGameById(id) {
+  try {
+    const data = await fetchJson(`/games/${encodeURIComponent(id)}`);
+
+    if (data && (data.id || data._id || data.title)) {
+      return data.game || data;
+    }
+  } catch (error) {
+    console.warn('Could not fetch game by ID from backend:', error.message);
+  }
+
+  return null;
+}
+
+// --- Categories ---
+
+export async function fetchCategories() {
+  try {
+    const data = await fetchJson('/games/categories');
+
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.categories)) return data.categories;
+    return [];
+  } catch (error) {
+    console.warn('Could not fetch categories:', error.message);
+    return [];
+  }
+}
+
+// --- Twitch Live Streams ---
+
+export async function fetchTwitchStreams() {
+  try {
+    const data = await fetchJson('/twitch/live-streams');
+
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.streams)) return data.streams;
+    if (data && data.streams) return data.streams;
+
+    return [];
+  } catch (error) {
+    console.warn('Could not fetch Twitch streams:', error.message);
+    return [];
+  }
+}
+
+// --- Gaming News ---
+
+export async function fetchNews() {
+  try {
+    const data = await fetchJson('/news');
+
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.articles)) return data.articles;
+    if (data && data.articles) return data.articles;
+
+    return [];
+  } catch (error) {
+    console.warn('Could not fetch news:', error.message);
+    return [];
+  }
+}
+
+// --- Legacy compatibility functions ---
+
+export async function getGames() {
+  const data = await fetchGames();
+  return data || [];
 }
 
 export async function getGameById(id) {
-  try {
-    const data = await fetchJson(`/games/${encodeURIComponent(id)}`);
-    return data?.game ? data : data;
-  } catch {
-    // Fallback: find in mock by id
-    const game = mockGames.find((g) => g.id === parseInt(id));
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (!game) {
-          reject(new Error('Game not found'));
-        } else {
-          resolve(game);
-        }
-      }, 200);
-    });
-  }
+  const game = await fetchGameById(id);
+  return game || null;
 }
 
 export async function getCategories() {
-  try {
-    const data = await fetchJson('/categories');
-    return data?.categories ? data : mockCategories;
-  } catch {
-    return new Promise((resolve) => {
-      setTimeout(() => resolve(mockCategories), 300);
-    });
-  }
+  const data = await fetchCategories();
+  return data || [];
 }
 
 export async function getGamesByCategory(slug) {
-  const all = await getGames();
-  return all.filter((g) => {
-    const genreLower = (g.genre || '').toLowerCase();
-    const slugLower = slug.toLowerCase();
-    return genreLower.includes(slugLower);
+  const games = await getGames();
+  const category = String(slug || '').toLowerCase();
+
+  if (!category) return games;
+
+  return games.filter((game) => {
+    const genre = Array.isArray(game.genres)
+      ? game.genres.join(' ')
+      : game.genre || '';
+
+    return genre.toLowerCase().includes(category);
   });
 }

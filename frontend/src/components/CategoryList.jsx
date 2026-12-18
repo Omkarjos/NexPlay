@@ -1,32 +1,33 @@
 
-import { Link } from 'react-router-dom';
+import { categories } from '../data/games';
 
-function CategoryList() {
-  const categories = [
-    'Action',
-    'Adventure',
-    'Racing',
-    'RPG',
-    'Strategy',
-    'Sports',
-  ];
+function CategoryList({ onCategorySelect }) {
+  const icons = {
+    Action: '⚔️',
+    Adventure: '🗺️',
+    RPG: '🧙',
+    Racing: '🏎️',
+    Sports: '⚽',
+    Shooter: '🎯',
+    Horror: '👻',
+    Strategy: '♟️',
+  };
 
   return (
-    <section className="categories" id="categories">
-      <span className="eyebrow">FIND YOUR GENRE</span>
-      <h2>Explore Your Universe</h2>
-
-      <div className="category-list">
-        {categories.map((category) => (
-          <Link
-            key={category}
-            to={`/categories/${category.toLowerCase()}`}
-          >
-            {category} ↗
-          </Link>
-        ))}
-      </div>
-    </section>
+    <div className="category-grid">
+      {categories.map((category) => (
+        <button
+          className="category-card"
+          type="button"
+          key={category}
+          onClick={() => onCategorySelect?.(category)}
+        >
+          <span>{icons[category] || '🎮'}</span>
+          <strong>{category}</strong>
+          <span className="category-arrow">↗</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

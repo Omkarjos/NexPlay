@@ -1,9 +1,17 @@
+
 function ErrorMessage({ message, onRetry }) {
   return (
-    <div className="error-message">
+    <div className="error-container" role="alert">
+      <span>⚠️</span>
+      <h3>Something went wrong</h3>
       <p>{message}</p>
+
       {onRetry && (
-        <button onClick={onRetry} className="retry-btn">
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={onRetry}
+        >
           Try Again
         </button>
       )}
